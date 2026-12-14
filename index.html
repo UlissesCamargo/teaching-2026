@@ -100,6 +100,17 @@ html[lang=pt-BR] #memory blockquote{line-height:1.32}
 #human-touch summary{cursor:pointer;color:#115e50;padding:12px 0;min-height:48px;font-weight:500}
 @media(max-width:760px){.voices{grid-template-columns:1fr}.voices figure{padding:21px 0}}
 @media print{#human-touch>figure blockquote{font-size:20pt}#human-touch .voices{display:block}#human-touch blockquote{font-size:13pt}#human-touch summary{display:none}}
+
+#voice-pairs{display:grid}
+#voice-pairs .voices{grid-area:1/1;min-width:0;align-content:start}
+#voice-pairs .voices[aria-hidden=true]{visibility:hidden;opacity:0;pointer-events:none}
+#human-touch .rot-controls{margin:0 0 12px}
+#human-touch .rot-controls span{font-size:14px}
+@media screen and (prefers-reduced-motion:no-preference){
+ #voice-pairs .voices{transition:opacity .32s ease .18s}
+ #voice-pairs .voices[aria-hidden=true]{transition:opacity .18s ease,visibility 0s .18s}
+}
+@media print{#voice-pairs{display:block}#voice-pairs .voices[aria-hidden=true]{display:none}}
 </style></head><body><header id="top" tabindex="-1"><nav><div class="langs" role="group" aria-label="Language / Idioma"><a href="?lang=en" lang="en" hreflang="en">English</a><a href="?lang=pt-BR" lang="pt-BR" hreflang="pt-BR">Português (BR)</a></div><div><span class="mark">✳</span> <b>Ulisses Camargo</b> &nbsp; / &nbsp; Xamk · Information Technology</div><div><a href="#human-touch">The Human Touch</a><a href="#autumn">Autumn ’26</a><a href="#spring">Spring ’26</a><a href="#earlier">Earlier years</a><a href="#courses">All courses</a></div></nav>
 <main><div><div class="tag">My year in teaching &nbsp; / &nbsp; 2026</div><h1>What stayed<br><em>with them</em></h1><p>An approachable, enthusiastic lecturer who makes difficult ideas easier to grasp. Students remember how Ulisses welcomes questions, challenges them to think for themselves and gives them a chance to put new ideas to work.</p>
 <div class="stats"><div><b>4.36 / 5</b><small>Overall rating</small></div><div><b>104</b><small>Responses</small></div><div><b>7</b><small>Offerings</small></div></div></div>
@@ -155,7 +166,7 @@ function choose(y){let n=0,r=0;buttons.forEach(b=>b.setAttribute('aria-pressed',
 buttons.forEach(b=>b.onclick=()=>choose(b.dataset.y));
 const box=document.querySelector('#memory'), bank=[box.firstElementChild,document.querySelector('#extra-comment').content.firstElementChild,...document.querySelectorAll('.book blockquote')].filter((el,i,all)=>all.findIndex(q=>q.textContent===el.textContent)===i&&el.querySelector('cite').textContent.includes('2026')&&(el.dataset.originalLength||el.textContent.length)<380);
 const playback=document.querySelector('#playback'),another=document.querySelector('#another'),positionLabel=document.querySelector('#position');
-const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const commentInterval=6000;
 
 const groups=new Map();
 for(const q of bank){
@@ -168,42 +179,72 @@ while(slides.length<bank.length){
  for(const group of groups.values())if(group.length)slides.push(group.shift().cloneNode(true));
 }
 function rotate(box,slides,another,playback,positionLabel,details){
- let paused=reduced.matches, inView=typeof IntersectionObserver==='undefined', at=0, timer;
- function schedule(){
-  clearTimeout(timer);
-  if(paused||document.hidden||!inView||details?.open)return;
-  const words=slides[at].textContent.trim().split(/\s+/).length;
-  timer=setTimeout(advance,Math.max(4000,1000+words*160));
+ let at=0, paused=false, timer=null;
+ function sync(){
+  const rect=box.getBoundingClientRect();
+  const active=!paused&&!document.hidden&&!details?.open&&rect.bottom>0&&rect.top<window.innerHeight;
+  if(!active){
+   clearTimeout(timer);
+   timer=null;
+  }else if(timer===null){
+   timer=setTimeout(advance,commentInterval);
+  }
  }
  function show(){
-  slides.forEach((q,i)=>q.setAttribute('aria-hidden',String(i!==at)));
+  slides.forEach((slide,i)=>slide.setAttribute('aria-hidden',String(i!==at)));
   positionLabel.textContent=(at+1)+' / '+slides.length;
-  schedule();
+  clearTimeout(timer);
+  timer=null;
+  sync();
  }
  function advance(){at=(at+1)%slides.length;show()}
  function setPaused(value){
   paused=value;
   playback.textContent=pt?(paused?'Continuar':'Pausar'):(paused?'Resume':'Pause');
   box.setAttribute('aria-live',paused?'polite':'off');
-  schedule();
+  sync();
  }
- show();
  box.replaceChildren(...slides);
- setPaused(paused);
+ show();
+ setPaused(false);
  another.onclick=advance;
  playback.onclick=()=>setPaused(!paused);
- document.addEventListener('visibilitychange',schedule);
- details?.addEventListener('toggle',schedule);
- if(!inView){
-  const observer=new IntersectionObserver(([entry])=>{
-   inView=entry.isIntersecting&&entry.intersectionRatio>=0.25;
-   schedule();
-  },{threshold:[0,0.25]});
-  observer.observe(box);
- }
- reduced.addEventListener('change',e=>{if(e.matches)setPaused(true)});
+ document.addEventListener('visibilitychange',sync);
+ details?.addEventListener('toggle',sync);
+ for(const event of ['scroll','resize','pageshow','load'])window.addEventListener(event,sync,{passive:true});
+ if(typeof ResizeObserver!=='undefined')new ResizeObserver(sync).observe(document.body);
+ if(typeof IntersectionObserver!=='undefined')new IntersectionObserver(sync).observe(box);
 }
 rotate(box,slides,another,playback,positionLabel);
+{
+ const human=document.getElementById('human-touch');
+ const more=human.querySelector('details');
+ const list=more.querySelector('.voices');
+ const first=human.querySelector(':scope > .voices');
+ const quotes=[...first.children,...list.children];
+ const stage=document.createElement('div');
+ stage.id='voice-pairs';
+ const controls=document.createElement('div');
+ controls.className='rot-controls';
+ controls.innerHTML='<button type="button" aria-controls="voice-pairs"></button><button type="button" aria-controls="voice-pairs"></button><span></span>';
+ const [next,pause]=controls.querySelectorAll('button');
+ next.textContent=pt?'Próximos comentários ↻':'Next comments ↻';
+ const pairs=[[0,1],[2,3],[4,6],[5,9],[8,7]].map(indices=>{
+  const pair=first.cloneNode(false);
+  pair.append(...indices.map(i=>quotes[i].cloneNode(true)));
+  return pair;
+ });
+ first.replaceWith(stage,controls);
+ list.prepend(...first.children);
+ function syncMore(){
+  const current=pairs.find(pair=>pair.getAttribute('aria-hidden')==='false');
+  const shown=new Set(Array.from(current.children,f=>f.textContent));
+  for(const item of quotes)item.hidden=shown.has(item.textContent);
+ }
+ rotate(stage,pairs,next,pause,controls.querySelector('span'),more);
+ new MutationObserver(syncMore).observe(stage,{subtree:true,attributes:true,attributeFilter:['aria-hidden']});
+ syncMore();
+}
 document.querySelectorAll('.book').forEach((section,i)=>{
  const details=section.querySelector('details'), second=section.querySelector('.two > blockquote:nth-child(2)');
  if(!details||!second)return;
