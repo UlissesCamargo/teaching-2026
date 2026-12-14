@@ -166,7 +166,7 @@ function choose(y){let n=0,r=0;buttons.forEach(b=>b.setAttribute('aria-pressed',
 buttons.forEach(b=>b.onclick=()=>choose(b.dataset.y));
 const box=document.querySelector('#memory'), bank=[box.firstElementChild,document.querySelector('#extra-comment').content.firstElementChild,...document.querySelectorAll('.book blockquote')].filter((el,i,all)=>all.findIndex(q=>q.textContent===el.textContent)===i&&el.querySelector('cite').textContent.includes('2026')&&(el.dataset.originalLength||el.textContent.length)<380);
 const playback=document.querySelector('#playback'),another=document.querySelector('#another'),positionLabel=document.querySelector('#position');
-const commentInterval=6000;
+const commentInterval=8000;
 
 const groups=new Map();
 for(const q of bank){
